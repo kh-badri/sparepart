@@ -2,20 +2,32 @@
 
 namespace App\Controllers;
 
+use App\Models\DatasetSparepartModel;
+use App\Models\AturanAprioriModel;
+use App\Models\HistoryModel;
+
 class Home extends BaseController
 {
-    /**
-     * Menampilkan halaman beranda (home).
-     */
     public function index()
     {
-        // Menyiapkan data untuk dikirim ke view
+        // Inisialisasi semua model
+        $datasetModel = new DatasetSparepartModel();
+        $aturanModel  = new AturanAprioriModel();
+        $historyModel = new HistoryModel();
+
+        // Ambil data statistik
+        $totalDataset = $datasetModel->countAllResults();
+        $totalAturan  = $aturanModel->countAllResults();
+        $totalHistory = $historyModel->countAllResults();
+
         $data = [
-            'title'       => 'Beranda | Aplikasi Klasifikasi KNN',
-            'active_menu' => 'home' // Variabel untuk menandai menu 'home' aktif
+            'title'         => 'Dashboard',
+            'active_menu'   => 'home',
+            'total_dataset' => $totalDataset,
+            'total_aturan'  => $totalAturan,
+            'total_history' => $totalHistory,
         ];
 
-        // Memuat view home/index.php dan mengirimkan data di atas
         return view('home/index', $data);
     }
 }

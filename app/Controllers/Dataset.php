@@ -3,21 +3,31 @@
 namespace App\Controllers;
 
 use App\Controllers\BaseController;
-use App\Models\DatasetModel;
-use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Models\DatasetSparepartModel;
+// TIDAK PERLU PhpSpreadsheet lagi
 
 /**
- * Controller untuk mengelola dataset prediksi penurunan penjualan.
- * Diadaptasi untuk 7 kolom (6 Fitur X, 1 Target Y).
+ * Controller untuk mengelola dataset sparepart (16 kolom biner)
+ * Diubah untuk import CSV
  */
 class Dataset extends BaseController
 {
     protected $datasetModel;
+    protected $sparepartFields;
 
     public function __construct()
     {
         // Inisialisasi Model
-        $this->datasetModel = new DatasetModel();
+        $this->datasetModel = new DatasetSparepartModel();
+
+        // Definisikan 16 nama kolom sparepart
+        $this->sparepartFields = [
+            'busi', 'koil', 'cdi', 'soket_pengapian',
+            'kampas_rem', 'minyak_rem', 'piringan_cakram', 'kabel_rem',
+            'kampas_kopling', 'gear_set', 'bearing',
+            'aki', 'bohlam',
+            'oli', 'filter_udara', 'filter_oli'
+        ];
     }
 
     /**
@@ -26,148 +36,178 @@ class Dataset extends BaseController
     public function index()
     {
         $data = [
-            'title'     => 'Manajemen Data Latih (Dataset) Penjualan Produk',
-            'dataset'   => $this->datasetModel->findAll(), // Ambil semua data
-            'active_menu' => 'dataset'
+            'title'       => 'Manajemen Dataset Sparepart',
+            'dataset'     => $this->datasetModel->findAll(), // Ambil semua data
+            'active_menu' => 'dataset',
+            'field_names' => $this->sparepartFields // Kirim nama fields ke view
         ];
 
         return view('dataset/index', $data); // Target: app/Views/dataset/index.php
     }
 
     /**
-     * Menyimpan data baru dari form manual.
+     * Menyimpan data baru ATAU mengupdate data lama dari form manual.
      */
     public function save()
     {
-        // Validasi input disesuaikan dengan 7 kolom Anda
+        $id = $this->request->getPost('id'); // Ambil ID (jika ada, berarti update)
+
+        // 1. Validasi Input
         $rules = [
-            'waktu_penjualan'     => 'required|valid_date[Y-m-d]', // Asumsi input form adalah Y-m-d
-            'nama_produk'         => 'required|string|max_length[150]',
-            'kategori_produk'     => 'required|string|max_length[100]',
-            'harga_produk_rp'     => 'required|numeric|integer',
-            'jumlah_terjual_unit' => 'required|numeric|integer',
-            'status_promosi'      => 'required|in_list[Ya,Tidak]',
-            'terjadi_penurunan'   => 'required|in_list[Ya,Tidak]',
+            'tanggal' => 'required|valid_date[Y-m-d]',
         ];
 
         if (!$this->validate($rules)) {
             // Jika validasi gagal
-            return redirect()->to('/dataset')->withInput()->with('error', 'Validasi gagal, mohon periksa kembali input Anda.');
+            return redirect()->to('/dataset')->withInput()->with('error', 'Validasi gagal, format tanggal salah.');
         }
 
-        // Simpan data ke database
-        $this->datasetModel->save([
-            'waktu_penjualan'     => $this->request->getPost('waktu_penjualan'),
-            'nama_produk'         => $this->request->getPost('nama_produk'),
-            'kategori_produk'     => $this->request->getPost('kategori_produk'),
-            'harga_produk_rp'     => $this->request->getPost('harga_produk_rp'),
-            'jumlah_terjual_unit' => $this->request->getPost('jumlah_terjual_unit'),
-            'status_promosi'      => $this->request->getPost('status_promosi'),
-            'terjadi_penurunan'   => $this->request->getPost('terjadi_penurunan'),
-        ]);
+        // 2. Siapkan data untuk disimpan
+        $dataToSave = [
+            'tanggal' => $this->request->getPost('tanggal'),
+        ];
 
-        return redirect()->to('/dataset')->with('success', 'Data berhasil ditambahkan!');
+        // 3. Looping 16 sparepart fields
+        foreach ($this->sparepartFields as $field) {
+            $dataToSave[$field] = $this->request->getPost($field) ? 1 : 0;
+        }
+
+        // 4. Simpan atau Update
+        try {
+            if ($id) {
+                // Update data
+                $this->datasetModel->update($id, $dataToSave);
+                $message = 'Data berhasil diupdate!';
+            } else {
+                // Simpan data baru
+                $this->datasetModel->save($dataToSave);
+                $message = 'Data berhasil ditambahkan!';
+            }
+            return redirect()->to('/dataset')->with('success', $message);
+        } catch (\Exception $e) {
+            log_message('error', 'Error save dataset: ' . $e->getMessage());
+            return redirect()->to('/dataset')->with('error', 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage());
+        }
     }
 
     /**
-     * Memproses file CSV yang di-upload dan menyimpannya ke database.
+     * [DIPERBAIKI] Memproses file CSV (.csv) yang di-upload.
+     * Mengganti preg_replace yang error dengan str_replace yang lebih aman
      */
     public function upload()
     {
         $file = $this->request->getFile('dataset_csv');
 
         // 1. Validasi File
-        if ($file === null || !$file->isValid() || !in_array($file->getMimeType(), ['text/csv', 'application/csv', 'text/plain'])) {
-            return redirect()->to('/dataset')->with('error', 'Upload gagal. Pastikan Anda memilih file CSV yang valid.');
+        $allowedMimes = [
+            'text/csv',
+            'application/csv',
+            'text/plain', // Fallback untuk beberapa sistem
+        ];
+
+        if ($file === null || !$file->isValid() || !in_array($file->getMimeType(), $allowedMimes)) {
+            return redirect()->to('/dataset')->with('error', 'Upload gagal. Pastikan Anda memilih file .csv (CSV) yang valid.');
         }
 
-        $filePath = $file->getRealPath();
-        
-        // Membaca file baris per baris
-        $fileContent = file($filePath); 
-        if ($fileContent === false) {
-            return redirect()->to('/dataset')->with('error', 'Gagal membaca isi file CSV.');
-        }
-
-        // 2. Parsing CSV dengan delimiter ';'
         try {
-            // Kita gunakan str_getcsv dengan delimiter ';'
-            $csvData = array_map(function($v){return str_getcsv($v, ";");}, $fileContent);
-            
-            // Hapus baris header
-            array_shift($csvData); 
-        } catch (\Exception $e) {
-             return redirect()->to('/dataset')->with('error', 'Format CSV tidak valid. Pastikan delimiter adalah titik koma (;).');
-        }
+            $filePath = $file->getRealPath();
+            $fileHandle = fopen($filePath, 'r');
 
+            if ($fileHandle === false) {
+                throw new \Exception('Gagal membuka file CSV.');
+            }
 
-        $dataToInsert = [];
-        $insertedCount = 0;
-        $rowCount = 1; // Mulai dari 1 (setelah header)
-
-        // 3. Loop dan Peta Data
-        foreach ($csvData as $row) {
-            $rowCount++;
-            if (empty($row) || empty($row[0])) {
-                continue; // Lewati baris kosong
+            // 2. Baca Header
+            $rawHeader = fgetcsv($fileHandle, 2048, ';'); // Tetap pakai ';'
+            if ($rawHeader === false) {
+                throw new \Exception('File CSV kosong atau format header salah.');
             }
             
-            // Pastikan jumlah kolom sesuai
-            if (count($row) < 7) {
-                 return redirect()->to('/dataset')->with('error', "Format data salah di baris {$rowCount}. Harap periksa file CSV Anda.");
+            // Sanitasi header (e.g., "Filter Udara" -> "filter_udara")
+            $header = [];
+            foreach ($rawHeader as $h) {
+                $header[] = strtolower(str_replace(' ', '_', trim($h)));
             }
 
-            // A. Mengolah 'waktu_penjualan' (dari DD/MM/YYYY ke YYYY-MM-DD)
-            $waktu_penjualan_raw = trim($row[0]);
-            // Cek format, bisa d/m/Y atau Y-m-d (dari file py)
-            $dateObj = \DateTime::createFromFormat('d/m/Y', $waktu_penjualan_raw);
-            if ($dateObj === false) {
-                // Coba format lain jika gagal
-                 $dateObj = \DateTime::createFromFormat('Y-m-d', $waktu_penjualan_raw);
+            // [PERBAIKAN BUG PREG_REPLACE]
+            // Ganti regex yang rumit dengan str_replace sederhana untuk 3 byte BOM (ï»¿)
+            if (isset($header[0])) {
+                $bom = "\xEF\xBB\xBF";
+                $header[0] = str_replace($bom, '', $header[0]);
             }
-            
-            if ($dateObj === false) {
-                // Jika format tanggal salah
-                return redirect()->to('/dataset')->with('error', "Format tanggal salah di baris {$rowCount}. Seharusnya DD/MM/YYYY atau YYYY-MM-DD. Ditemukan: {$waktu_penjualan_raw}");
+
+            // Validasi header
+            if (!isset($header[0]) || $header[0] !== 'tanggal' || !in_array('busi', $header) || !in_array('filter_oli', $header)) {
+                fclose($fileHandle);
+                log_message('error', 'Header CSV Ditolak. Header[0]: ' . ($header[0] ?? 'N/A'));
+                return redirect()->to('/dataset')->with('error', 'Format header file CSV tidak sesuai. Pastikan kolom pertama adalah "tanggal" dan 16 kolom sparepart ada.');
             }
-            $waktu_penjualan_db = $dateObj->format('Y-m-d');
 
-            // B. Mengolah kolom lain (trim untuk hapus spasi)
-            // (Kita asumsikan angka sudah bersih dari titik ribuan, sesuai file terakhir Anda)
-            $nama_produk = trim($row[1]);
-            $kategori_produk = trim($row[2]);
-            $harga_produk_rp = (int) trim($row[3]);
-            $jumlah_terjual_unit = (int) trim($row[4]);
-            $status_promosi = trim($row[5]);
-            $terjadi_penurunan = trim($row[6]);
+            // 3. Loop data (mulai dari baris ke-2)
+            $dataToInsert = [];
+            $rowCount = 0;
+            $line = 2; // Mulai hitung baris data dari 2
 
-            $dataToInsert[] = [
-                'waktu_penjualan'     => $waktu_penjualan_db,
-                'nama_produk'         => $nama_produk,
-                'kategori_produk'     => $kategori_produk,
-                'harga_produk_rp'     => $harga_produk_rp,
-                'jumlah_terjual_unit' => $jumlah_terjual_unit,
-                'status_promosi'      => $status_promosi,
-                'terjadi_penurunan'   => $terjadi_penurunan,
-            ];
-        }
+            // [TETAP PAKAI ';']
+            while (($row = fgetcsv($fileHandle, 2048, ';')) !== false) {
+                if (count($row) !== count($header)) {
+                    // Lewati baris jika jumlah kolom tidak cocok
+                    log_message('warning', "CSV Upload: Baris {$line} dilewati. Jumlah kolom: " . count($row) . " (Harusnya: " . count($header) . ")");
+                    continue;
+                }
 
-        // 4. Simpan ke Database
-        if (!empty($dataToInsert)) {
-            try {
-                // Hapus data lama (TRUNCATE) agar data selalu fresh
-                $this->datasetModel->emptyTable();
+                $rowData = [];
+                foreach ($header as $index => $colName) {
+                    if (!isset($row[$index])) continue;
+                    $value = trim($row[$index]);
+
+                    if ($colName == 'tanggal') {
+                        // Validasi format tanggal (coba Y-m-d, d-m-Y, dan d/m/Y)
+                        $dateObj = \DateTime::createFromFormat('Y-m-d', $value);
+                        if ($dateObj === false || $dateObj->format('Y-m-d') !== $value) {
+                             // Coba format d-m-Y
+                             $dateObj = \DateTime::createFromFormat('d-m-Y', $value);
+                             if ($dateObj === false) {
+                                // Coba format d/m/Y
+                                $dateObj = \DateTime::createFromFormat('d/m/Y', $value);
+                             }
+                             if ($dateObj === false) {
+                                // Jika semua gagal, lempar error
+                                throw new \Exception("Format tanggal salah di baris {$line}. Harap gunakan format YYYY-MM-DD, DD-MM-YYYY, atau DD/MM/YYYY. Ditemukan: '{$value}'");
+                             }
+                             $rowData['tanggal'] = $dateObj->format('Y-m-d'); // Ubah ke format DB
+                        } else {
+                            $rowData['tanggal'] = $value; // Sudah Y-m-d
+                        }
+
+                    } elseif (in_array($colName, $this->sparepartFields)) {
+                        // Ambil nilai 0 atau 1
+                        $rowData[$colName] = (int) $value;
+                    }
+                }
                 
-                // Insert batch
-                $insertedCount = $this->datasetModel->insertBatch($dataToInsert);
-
-            } catch (\Exception $e) {
-                return redirect()->to('/dataset')->with('error', 'Terjadi error saat menyimpan ke database: ' . $e->getMessage());
+                if (!empty($rowData['tanggal'])) {
+                    $dataToInsert[] = $rowData;
+                    $rowCount++;
+                }
+                $line++;
             }
-        }
+            fclose($fileHandle);
 
-        return redirect()->to('/dataset')->with('success', "Upload selesai! {$insertedCount} baris data baru berhasil diimpor.");
+            // 4. Simpan ke Database (Hapus dulu data lama)
+            if (!empty($dataToInsert)) {
+                $this->datasetModel->emptyTable(); // TRUNCATE
+                $this->datasetModel->insertBatch($dataToInsert); // Insert data baru
+            }
+
+            return redirect()->to('/dataset')->with('success', "Upload CSV selesai! {$rowCount} baris data berhasil diimpor.");
+
+        } catch (\Exception $e) {
+            log_message('error', 'Error upload csv: ' . $e->getMessage());
+            return redirect()->to('/dataset')->with('error', 'Terjadi error saat membaca file CSV: ' . $e->getMessage());
+        }
     }
+
 
     /**
      * Menghapus semua data dari tabel dataset.
@@ -175,17 +215,13 @@ class Dataset extends BaseController
     public function hapusSemua()
     {
         try {
-            $tableName = $this->datasetModel->table;
-            $countBefore = $this->datasetModel->countAllResults(false);
-
+            $countBefore = $this->datasetModel->countAllResults();
             if ($countBefore == 0) {
                 return redirect()->to('/dataset')->with('info', 'Tidak ada data untuk dihapus.');
             }
 
-            // Gunakan fungsi emptyTable (TRUNCATE) dari model
-            $this->datasetModel->emptyTable(); 
-
-            return redirect()->to('/dataset')->with('success', "Semua data ({$countBefore} baris) berhasil dihapus dan di-reset.");
+            $this->datasetModel->emptyTable(); // TRUNCATE
+            return redirect()->to('/dataset')->with('success', "Semua data ({$countBefore} baris) berhasil dihapus.");
         
         } catch (\Exception $e) {
             log_message('error', 'Error hapusSemua: ' . $e->getMessage());
@@ -198,58 +234,15 @@ class Dataset extends BaseController
      */
     public function delete($id = null)
     {
-        // Validasi $id untuk keamanan
         if (!is_numeric($id) || $id === null) {
-             return redirect()->to('/dataset')->with('error', 'ID data tidak valid.');
+            return redirect()->to('/dataset')->with('error', 'ID data tidak valid.');
         }
 
-        $dataset = $this->datasetModel->find($id);
-        if ($dataset) {
+        $data = $this->datasetModel->find($id);
+        if ($data) {
             $this->datasetModel->delete($id);
             return redirect()->to('/dataset')->with('success', 'Data berhasil dihapus.');
         }
-
         return redirect()->to('/dataset')->with('error', 'Data tidak ditemukan.');
     }
-
-    /**
-     * Mengunduh semua data dari tabel sebagai file CSV.
-     */
-    public function export()
-    {
-        $data = $this->datasetModel->findAll();
-        $filename = 'export_dataset_penjualan_' . date('Y-m-d') . '.csv';
-
-        header("Content-Description: File Transfer");
-        header("Content-Disposition: attachment; filename=$filename");
-        header("Content-Type: application/csv; charset=utf-8"); // Tambah charset
-
-        $file = fopen('php://output', 'w');
-        fputs($file, (chr(0xEF) . chr(0xBB) . chr(0xBF))); // Tambah BOM untuk Excel
-
-        // Tulis baris header (sesuai dengan 7 kolom + id)
-        $header = [
-            'id',
-            'waktu_penjualan',
-            'nama_produk',
-            'kategori_produk',
-            'harga_produk_rp',
-            'jumlah_terjual_unit',
-            'status_promosi',
-            'terjadi_penurunan',
-            'created_at',
-            'updated_at'
-        ];
-        // Gunakan ; sebagai delimiter
-        fputcsv($file, $header, ';'); 
-
-        // Tulis data baris per baris
-        foreach ($data as $row) {
-            fputcsv($file, $row, ';'); // Gunakan ; sebagai delimiter
-        }
-
-        fclose($file);
-        exit;
-    }
 }
-

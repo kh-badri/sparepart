@@ -21,22 +21,32 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
     // --- RUTE UNTUK DATASET (SUDAH DIPERBAIKI) ---
     // Mendefinisikan rute secara manual agar sesuai persis dengan controller dan view
     $routes->get('dataset', 'Dataset::index');
-    $routes->post('dataset/save', 'Dataset::save');       // Untuk form tambah manual
-    $routes->post('dataset/upload', 'Dataset::upload');   // Untuk form upload CSV
-    $routes->get('dataset/export', 'Dataset::export');    // Untuk tombol export
-    $routes->delete('dataset/hapusSemua', 'Dataset::hapusSemua');   
-    $routes->delete('dataset/delete/(:num)', 'Dataset::delete/$1');
+$routes->post('dataset/save', 'Dataset::save');
+$routes->post('dataset/upload', 'Dataset::upload');
+
+// TAMBAHKAN DUA BARIS INI
+$routes->post('dataset/hapusSemua', 'Dataset::hapusSemua');
+$routes->post('dataset/delete/(:num)', 'Dataset::delete/$1');;
+
 
 $routes->get('analisis', 'Analisis::index');
 $routes->post('analisis/proses', 'Analisis::proses');
-
 // --- RUTE BARU DI BAWAH INI ---
 $routes->post('analisis/simpan', 'Analisis::simpan'); // Untuk tombol simpan
 
-// Rute untuk Halaman History
+// [TAMBAHKAN INI] Rute untuk Halaman Rekomendasi
+$routes->get('/rekomendasi', 'Rekomendasi::index');
+$routes->post('/rekomendasi', 'Rekomendasi::index');
+
+// [TAMBAHKAN BARIS INI]
+// Rute untuk menghandle tombol 'Simpan ke History'
+$routes->post('/rekomendasi/save_to_history', 'Rekomendasi::save_to_history');
+
+
+// Rute untuk History
 $routes->get('history', 'History::index');
-$routes->get('history/delete/(:num)', 'History::delete/$1'); // Hapus pakai method GET agar form-nya mudah
-$routes->get('history/detail/(:num)', 'History::detail/$1');
+$routes->post('history/delete/(:num)', 'History::delete/$1');   // [BARU]
+$routes->post('history/hapusSemua', 'History::hapusSemua'); // [BARU]
 
     // ... (kode routes lainnya)
 

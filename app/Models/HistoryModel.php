@@ -6,25 +6,14 @@ use CodeIgniter\Model;
 
 class HistoryModel extends Model
 {
-    protected $table            = 'history_analisis';
+    protected $table            = 'history_rekomendasi';
     protected $primaryKey       = 'id';
-    protected $useAutoIncrement = true;
-    protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
-    protected $protectFields    = true;
-    
-    // Kolom yang diizinkan untuk diisi
     protected $allowedFields    = [
-        'tanggal_analisis', 
-        'accuracy', 
-        'total_data', 
-        'hasil_analisis', 
-        'hasil_evaluasi'
+        'sparepart_dicari', 'rekomendasi_diberikan', 'confidence', 'lift'
     ];
 
-    // Menggunakan created_at bawaan
+    // Menggunakan created_at
     protected $useTimestamps = true;
     protected $createdField  = 'created_at';
-    protected $updatedField  = ''; // Kita tidak pakai updated_at
-    protected $deletedField  = '';
+    protected $updatedField  = '';
 }

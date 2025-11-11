@@ -2,136 +2,101 @@
 
 namespace App\Controllers;
 
-// Import Model baru
-use App\Models\HistoryModel;
+use App\Controllers\BaseController;
+use App\Models\AturanAprioriModel;
 
 class Analisis extends BaseController
 {
-    protected $session;
-    protected $db;
-    protected $historyModel; // Tambahkan properti model
-
-    protected $pythonCmd = 'python';
+    protected $aturanModel;
 
     public function __construct()
     {
-        $this->session = session();
-        $this->db = \Config\Database::connect();
-        $this->historyModel = new HistoryModel(); // Inisialisasi model
+        $this->aturanModel = new AturanAprioriModel();
     }
 
     /**
-     * Halaman form analisis (Tombol "Mulai Analisis")
+     * Menampilkan halaman form analisis dan hasil (jika ada)
      */
     public function index()
     {
         $data = [
-            'title'       => 'Analisis Prediksi Naive Bayes',
-            'error'       => $this->session->getFlashdata('error'),
-            'active_menu' => 'analisis'
+            'title'       => 'Analisis Apriori',
+            'active_menu' => 'analisis',
+            // Ambil aturan yang tersimpan, urutkan berdasarkan confidence tertinggi
+            'aturan'      => $this->aturanModel->orderBy('confidence', 'DESC')->findAll(),
+            // Ambil parameter dari flashdata (jika ada)
+            'last_params' => session()->getFlashdata('last_params') 
         ];
         return view('analisis/index', $data);
     }
 
     /**
-     * Proses analisis Naive Bayes (hybrid Python)
+     * Menerima form, memanggil Python, dan me-redirect kembali
      */
     public function proses()
     {
-        try {
-            // 1. Ambil Kredensial DB
-            $db_host = $this->db->hostname;
-            $db_user = $this->db->username;
-            $db_pass = $this->db->password;
-            $db_name = $this->db->database;
+        // 1. Validasi Input Form
+        // [PERBAIKAN] Mengganti 'less_than_or_equal_to' menjadi 'less_than_equal_to'
+        $rules = [
+            'min_support'    => 'required|numeric|greater_than[0]|less_than_equal_to[1]',
+            'min_confidence' => 'required|numeric|greater_than[0]|less_than_equal_to[1]',
+            'min_lift'       => 'required|numeric|greater_than[0]',
+        ];
 
-            // Path ke skrip di folder 'writable'
-            $scriptPath = WRITEPATH . "python/run_analysis_nb.py";
-
-            if (!file_exists($scriptPath)) {
-                 throw new \RuntimeException("File skrip Python tidak ditemukan. Path: " . $scriptPath);
-            }
-
-            // Amankan argumen
-            $host_arg = escapeshellarg($db_host);
-            $user_arg = escapeshellarg($db_user);
-            $pass_arg = escapeshellarg($db_pass);
-            $name_arg = escapeshellarg($db_name);
-
-            // 2. Bangun Perintah
-            $command = "{$this->pythonCmd} \"{$scriptPath}\" {$host_arg} {$user_arg} {$pass_arg} {$name_arg} 2>&1";
-
-            exec($command, $output, $returnVar);
-            $fullOutput = implode("\n", $output);
-
-            if ($returnVar !== 0) {
-                throw new \RuntimeException("Error saat menjalankan Python Naive Bayes: " . $fullOutput);
-            }
-
-            $hasil = json_decode($fullOutput, true);
-
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                throw new \RuntimeException("Gagal parsing hasil Python (bukan JSON). Output: " . $fullOutput);
-            }
-
-            if (isset($hasil['error']) || $hasil['status'] == 'error') {
-                $errorMsg = $hasil['message'] ?? 'Error tidak diketahui dari Python';
-                throw new \RuntimeException("Script Python melaporkan error: " . $errorMsg);
-            }
-
-            // --- PERUBAHAN BARU: Simpan hasil ke session ---
-            // Persis seperti contoh Apriori Anda
-            $this->session->set('hasil_analisis_terakhir', $hasil);
-            // ---------------------------------------------
-
-            // 3. Tampilkan Halaman Hasil
-            return view('analisis/hasil', [
-                'title'       => 'Hasil Analisis Naive Bayes',
-                'hasil'       => $hasil,
-                'active_menu' => 'analisis'
-            ]);
-
-        } catch (\Exception $e) {
-            log_message('error', 'Error Analisis Naive Bayes: ' . $e->getMessage());
-            return redirect()->back()->withInput()
-                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Simpan hasil dari session ke database history
-     */
-    public function simpan()
-    {
-        // Ambil data dari session
-        $hasilTerakhir = $this->session->get('hasil_analisis_terakhir');
-        
-        if (empty($hasilTerakhir)) {
-            return redirect()->to('analisis')->with('error', 'Tidak ada hasil analisis untuk disimpan.');
+        if (!$this->validate($rules)) {
+            return redirect()->to('/analisis')->withInput()->with('error', 'Input tidak valid. Support, Confidence, dan Lift harus angka desimal positif (contoh: 0.1).');
         }
 
-        try {
-            // Siapkan data untuk disimpan
-            $dataToSave = [
-                'tanggal_analisis' => date('Y-m-d H:i:s'),
-                'accuracy'         => $hasilTerakhir['evaluasi']['accuracy'],
-                'total_data'       => $hasilTerakhir['evaluasi']['total_data'],
-                'hasil_analisis'   => json_encode($hasilTerakhir['analisis']),
-                'hasil_evaluasi'   => json_encode($hasilTerakhir['evaluasi']) // Simpan semua data evaluasi
-            ];
+        $minSupport = $this->request->getPost('min_support');
+        $minConfidence = $this->request->getPost('min_confidence');
+        $minLift = $this->request->getPost('min_lift');
 
-            // Simpan ke DB menggunakan Model
-            $this->historyModel->save($dataToSave);
+        // Simpan parameter ini untuk ditampilkan di view
+        $lastParams = [
+            'support'    => $minSupport,
+            'confidence' => $minConfidence,
+            'lift'       => $minLift
+        ];
 
-            // Hapus session agar tidak bisa disimpan dua kali
-            $this->session->remove('hasil_analisis_terakhir');
+        // 2. Tentukan Path ke Python
+        $pythonPath = 'python'; // Ubah ini jika 'python' saja tidak dikenal
+        $scriptPath = WRITEPATH . 'python/proses_apriori.py';
 
-            // Arahkan ke halaman history (yang akan kita buat)
-            return redirect()->to('history')->with('success', 'Hasil analisis berhasil disimpan ke riwayat.');
+        // 3. Bangun Perintah Command Line
+        $command = escapeshellcmd(
+            $pythonPath . ' ' . $scriptPath . ' ' . 
+            escapeshellarg($minSupport) . ' ' . 
+            escapeshellarg($minConfidence) . ' ' .
+            escapeshellarg($minLift)
+        );
 
-        } catch (\Exception $e) {
-            log_message('error', 'Gagal simpan history: ' . $e->getMessage());
-            return redirect()->to('analisis')->with('error', 'Terjadi kesalahan saat menyimpan ke database: ' . $e->getMessage());
+        // 4. Jalankan Skrip Python
+        exec($command, $output, $returnCode);
+
+        // 5. Tangani Hasil dari Python
+        if ($returnCode !== 0) {
+            // Jika skrip Python-nya sendiri error (bukan error logic)
+            return redirect()->to('/analisis')->withInput()->with('error', 'Gagal menjalankan skrip Python. Kode: ' . $returnCode . ' | Output: ' . implode(' ', $output));
+        }
+
+        // Output (baris terakhir) adalah JSON yang kita cetak di Python
+        $resultJson = $output[count($output) - 1] ?? '{}';
+        $result = json_decode($resultJson, true);
+
+        // [PERBAIKAN] Kesalahan ketik 'E_NOTICE' telah dihapus
+        if (json_last_error() !== JSON_ERROR_NONE || !isset($result['status'])) {
+             return redirect()->to('/analisis')->withInput()->with('error', 'Gagal membaca respon dari Python. Respon: ' . $resultJson);
+        }
+
+        // 6. Set Flashdata berdasarkan respon JSON dari Python
+        if ($result['status'] === 'success') {
+            // Kirim parameter ke sesi flashdata
+            session()->setFlashdata('last_params', $lastParams); 
+            return redirect()->to('/analisis')->with('success', $result['message']);
+        } elseif ($result['status'] === 'info') {
+             return redirect()->to('/analisis')->with('info', $result['message']);
+        } else {
+            return redirect()->to('/analisis')->withInput()->with('error', $result['message']);
         }
     }
 }
