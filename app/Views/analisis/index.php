@@ -149,8 +149,8 @@
                         <table class="w-full text-sm">
                             <thead class="bg-gray-100 text-[#00809D] text-xs uppercase">
                                 <tr>
-                                    <th class="px-4 py-3 text-left">Jika Beli (Antecedent)</th>
-                                    <th class="px-4 py-3 text-left">Maka Beli (Consequent)</th>
+                                    <th class="px-4 py-3 text-left">Jika Kerusakan (Antecedent)</th>
+                                    <th class="px-4 py-3 text-left">Sparepart Diganti (Consequent)</th>
                                     <th class="px-4 py-3 text-left">Support</th>
                                     <th class="px-4 py-3 text-left">Confidence</th>
                                     <th class="px-4 py-3 text-left">Lift</th>

@@ -16,4 +16,12 @@ class AturanAprioriModel extends Model
         'lift',
         'created_at'
     ];
+    public function getDistinctAntecedents()
+{
+    return $this->distinct()
+                ->select('antecedents')
+                ->orderBy('antecedents', 'ASC')
+                ->findAll();
+}
+    
 }

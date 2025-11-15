@@ -124,19 +124,21 @@
                     </a>
                 </div>
                 
-                <div class="bg-white p-8 rounded-lg shadow-xl hover:shadow-[#FF7601]/20 hover:-translate-y-2 transition-all duration-300">
-                    <div class="text-[#FF7601] mb-4">
-                        <svg class="w-16 h-16 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    </div>
-                     <h3 class="text-2xl font-bold mb-2 text-[#FF7601]">Tahap 2: Rekomendasi (Front-End)</h3>
-                    <p class="text-gray-500 mb-4 text-sm uppercase font-semibold">Tugas: Melayani Pelanggan</p>
-                    <p class="text-gray-600">
-                        Admin di meja depan membuka halaman <b class="text-[#FF7601]">Rekomendasi</b>. Saat pelanggan datang (misal: ganti 'Busi'), admin memilih 'Busi' dan sistem akan langsung mencari di "Aturan Emas" yang sudah disimpan untuk memberi rekomendasi (misal: 'Tawarkan Oli!').
-                    </p>
-                    <a href="<?= base_url('/rekomendasi') ?>" class="mt-6 inline-block bg-[#FF7601] hover:bg-[#F3A26D] text-white font-semibold py-2 px-5 rounded-lg transition">
-                        Pergi ke Rekomendasi
-                    </a>
-                </div>
+              <div class="bg-white p-8 rounded-lg shadow-xl hover:shadow-[#FF7601]/20 hover:-translate-y-2 transition-all duration-300">
+    <div class="text-[#FF7601] mb-4">
+        <svg class="w-16 h-16 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+    </div>
+    <h3 class="text-2xl font-bold mb-2 text-[#FF7601]">Tahap 2: Rekomendasi (Front-End)</h3>
+    <p class="text-gray-500 mb-4 text-sm uppercase font-semibold">Tugas: Melayani Pelanggan</p>
+    
+    <p class="text-gray-600">
+        Admin di meja depan membuka halaman <b class="text-[#FF7601]">Rekomendasi</b>. Saat pelanggan datang dengan keluhan (misal: 'Mesin Susah Menyala'), admin memilih gejala tersebut dari daftar. Sistem akan langsung mencari di "Aturan Emas" untuk memberi rekomendasi (misal: 'Ganti Busi!' atau 'Tawarkan Oli, Filter Udara!').
+    </p>
+    
+    <a href="<?= base_url('/rekomendasi') ?>" class="mt-6 inline-block bg-[#FF7601] hover:bg-[#F3A26D] text-white font-semibold py-2 px-5 rounded-lg transition">
+        Pergi ke Rekomendasi
+    </a>
+</div>
             </div>
         </section>
 
@@ -148,7 +150,7 @@
                     </div>
                     <h2 class="text-2xl font-bold text-[#00809D] mb-4">Tujuan Aplikasi</h2>
                     <p class="text-gray-600 max-w-3xl mx-auto">
-                        Tujuan utama sistem ini adalah sebagai **Alat Bantu Keputusan (Decision Support System)**, bukan pengganti mekanik. Ini membantu admin memberikan pelayanan yang lebih baik dan standar berdasarkan pola data historis, serta membantu manajemen stok.
+                        Tujuan utama sistem ini adalah sebagai Alat Bantu Keputusan (Decision Support System), bukan pengganti mekanik. Ini membantu admin memberikan pelayanan yang lebih baik dan standar berdasarkan pola data historis, serta membantu manajemen stok.
                     </p>
                 </div>
             </div>

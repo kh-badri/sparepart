@@ -1,1 +1,0 @@
-__ci_last_regenerate|i:1762842035;_ci_previous_url|s:34:"http://localhost/sparepart/dataset";id|s:1:"9";username|s:5:"admin";foto|s:35:"1761645445_818f865943734f813699.png";isLoggedIn|b:1;error|s:108:"Terjadi kesalahan saat menyimpan data: Duplicate entry '2024-06-13' for key 'dataset_sparepart.tanggal_unik'";__ci_vars|a:1:{s:5:"error";s:3:"old";}

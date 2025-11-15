@@ -4,23 +4,30 @@ namespace App\Controllers;
 
 use App\Controllers\BaseController;
 use App\Models\DatasetSparepartModel;
-// TIDAK PERLU PhpSpreadsheet lagi
 
 /**
- * Controller untuk mengelola dataset sparepart (16 kolom biner)
- * Diubah untuk import CSV
+ * Controller untuk mengelola dataset sparepart (REVISI: 11 Gejala + 16 Sparepart)
  */
 class Dataset extends BaseController
 {
     protected $datasetModel;
     protected $sparepartFields;
+    protected $gejalaFields; // [REVISI] Kolom baru untuk gejala
+    protected $allFields;      // [REVISI] Gabungan gejala + sparepart
 
     public function __construct()
     {
         // Inisialisasi Model
         $this->datasetModel = new DatasetSparepartModel();
 
-        // Definisikan 16 nama kolom sparepart
+        // [REVISI] Definisikan 11 nama kolom gejala (WAJIB lowercase & snake_case)
+        $this->gejalaFields = [
+            'mesin_susah_menyala', 'pengapian_bermasalah', 'rem_blong_tidak_berfungsi',
+            'rem_berdecit', 'rem_tidak_pakem', 'kopling_selip', 'transmisi_berisik',
+            'roda_goyang', 'starter_mati', 'lampu_mati', 'servis_rutin'
+        ];
+
+        // Definisikan 16 nama kolom sparepart (sudah benar)
         $this->sparepartFields = [
             'busi', 'koil', 'cdi', 'soket_pengapian',
             'kampas_rem', 'minyak_rem', 'piringan_cakram', 'kabel_rem',
@@ -28,7 +35,44 @@ class Dataset extends BaseController
             'aki', 'bohlam',
             'oli', 'filter_udara', 'filter_oli'
         ];
+
+        // [REVISI] Gabungkan kedua array untuk validasi
+        $this->allFields = array_merge($this->gejalaFields, $this->sparepartFields);
     }
+
+    // --------------------------------------------------------------------
+    // [REVISI] FUNGSI MIGRASI DATABASE (Jalankan 1x)
+    // --------------------------------------------------------------------
+    public function tambahKolomGejala()
+    {
+        $db = \Config\Database::connect();
+        $tableName = $this->datasetModel->getTable(); // Ambil nama tabel dari model
+        $sukses = [];
+        $gagal = [];
+
+        foreach ($this->gejalaFields as $field) {
+            // Cek dulu apakah kolom sudah ada
+            if (!$db->fieldExists($field, $tableName)) {
+                // Perintah SQL untuk menambah kolom
+                $sql = "ALTER TABLE `{$tableName}` ADD `{$field}` INT(1) DEFAULT 0";
+                
+                try {
+                    $db->query($sql);
+                    $sukses[] = $field;
+                } catch (\Exception $e) {
+                    $gagal[] = "{$field}: " . $e->getMessage();
+                }
+            } else {
+                $gagal[] = "{$field} (sudah ada)";
+            }
+        }
+
+        $message = "Migrasi Selesai. <br>Kolom sukses ditambah: " . implode(', ', $sukses) .
+                   "<br>Kolom gagal/sudah ada: " . implode(', ', $gagal);
+
+        return redirect()->to('/dataset')->with('info', $message);
+    }
+
 
     /**
      * Menampilkan halaman utama dataset dengan semua data.
@@ -36,13 +80,15 @@ class Dataset extends BaseController
     public function index()
     {
         $data = [
-            'title'       => 'Manajemen Dataset Sparepart',
-            'dataset'     => $this->datasetModel->findAll(), // Ambil semua data
+            'title'       => 'Manajemen Dataset', // [REVISI] Judul
+            'dataset'     => $this->datasetModel->findAll(),
             'active_menu' => 'dataset',
-            'field_names' => $this->sparepartFields // Kirim nama fields ke view
+            'gejala_fields' => $this->gejalaFields, // [REVISI] Kirim gejala ke view
+            'sparepart_fields' => $this->sparepartFields, // [REVISI] Ubah nama var
+            'field_names' => $this->allFields // [REVISI] Kirim semua fields (mungkin tidak terpakai)
         ];
 
-        return view('dataset/index', $data); // Target: app/Views/dataset/index.php
+        return view('dataset/index', $data); 
     }
 
     /**
@@ -67,12 +113,17 @@ class Dataset extends BaseController
             'tanggal' => $this->request->getPost('tanggal'),
         ];
 
-        // 3. Looping 16 sparepart fields
+        // [REVISI] 3. Looping 11 gejala fields
+        foreach ($this->gejalaFields as $field) {
+            $dataToSave[$field] = $this->request->getPost($field) ? 1 : 0;
+        }
+
+        // [REVISI] 4. Looping 16 sparepart fields
         foreach ($this->sparepartFields as $field) {
             $dataToSave[$field] = $this->request->getPost($field) ? 1 : 0;
         }
 
-        // 4. Simpan atau Update
+        // 5. Simpan atau Update
         try {
             if ($id) {
                 // Update data
@@ -91,8 +142,8 @@ class Dataset extends BaseController
     }
 
     /**
-     * [DIPERBAIKI] Memproses file CSV (.csv) yang di-upload.
-     * Mengganti preg_replace yang error dengan str_replace yang lebih aman
+     * [REVISI] Memproses file CSV (.csv) yang di-upload.
+     * Disesuaikan untuk format 11 Gejala + 16 Sparepart.
      */
     public function upload()
     {
@@ -102,7 +153,7 @@ class Dataset extends BaseController
         $allowedMimes = [
             'text/csv',
             'application/csv',
-            'text/plain', // Fallback untuk beberapa sistem
+            'text/plain', // Fallback
         ];
 
         if ($file === null || !$file->isValid() || !in_array($file->getMimeType(), $allowedMimes)) {
@@ -118,29 +169,28 @@ class Dataset extends BaseController
             }
 
             // 2. Baca Header
-            $rawHeader = fgetcsv($fileHandle, 2048, ';'); // Tetap pakai ';'
+            $rawHeader = fgetcsv($fileHandle, 4096, ';'); // [REVISI] Naikkan buffer
             if ($rawHeader === false) {
                 throw new \Exception('File CSV kosong atau format header salah.');
             }
             
-            // Sanitasi header (e.g., "Filter Udara" -> "filter_udara")
+            // Sanitasi header
             $header = [];
             foreach ($rawHeader as $h) {
                 $header[] = strtolower(str_replace(' ', '_', trim($h)));
             }
 
             // [PERBAIKAN BUG PREG_REPLACE]
-            // Ganti regex yang rumit dengan str_replace sederhana untuk 3 byte BOM (ï»¿)
             if (isset($header[0])) {
                 $bom = "\xEF\xBB\xBF";
                 $header[0] = str_replace($bom, '', $header[0]);
             }
 
-            // Validasi header
-            if (!isset($header[0]) || $header[0] !== 'tanggal' || !in_array('busi', $header) || !in_array('filter_oli', $header)) {
+            // [REVISI] Validasi header baru
+            if (!isset($header[0]) || $header[0] !== 'tanggal' || !in_array('mesin_susah_menyala', $header) || !in_array('busi', $header)) {
                 fclose($fileHandle);
-                log_message('error', 'Header CSV Ditolak. Header[0]: ' . ($header[0] ?? 'N/A'));
-                return redirect()->to('/dataset')->with('error', 'Format header file CSV tidak sesuai. Pastikan kolom pertama adalah "tanggal" dan 16 kolom sparepart ada.');
+                log_message('error', 'Header CSV Ditolak. Header[0]: ' . ($header[0] ?? 'N/A') . '. Headers: ' . implode(',', $header));
+                return redirect()->to('/dataset')->with('error', 'Format header file CSV tidak sesuai. Pastikan kolom pertama "tanggal", dan kolom gejala (cth: mesin_susah_menyala) serta sparepart (cth: busi) ada.');
             }
 
             // 3. Loop data (mulai dari baris ke-2)
@@ -148,10 +198,8 @@ class Dataset extends BaseController
             $rowCount = 0;
             $line = 2; // Mulai hitung baris data dari 2
 
-            // [TETAP PAKAI ';']
-            while (($row = fgetcsv($fileHandle, 2048, ';')) !== false) {
+            while (($row = fgetcsv($fileHandle, 4096, ';')) !== false) { // [REVISI] Naikkan buffer
                 if (count($row) !== count($header)) {
-                    // Lewati baris jika jumlah kolom tidak cocok
                     log_message('warning', "CSV Upload: Baris {$line} dilewati. Jumlah kolom: " . count($row) . " (Harusnya: " . count($header) . ")");
                     continue;
                 }
@@ -163,44 +211,51 @@ class Dataset extends BaseController
 
                     if ($colName == 'tanggal') {
                         // Validasi format tanggal (coba Y-m-d, d-m-Y, dan d/m/Y)
-                        $dateObj = \DateTime::createFromFormat('Y-m-d', $value);
+                        $dateObj = \DateTime::createFromFormat('Y-m-d', $value); // Format dari Python
                         if ($dateObj === false || $dateObj->format('Y-m-d') !== $value) {
                              // Coba format d-m-Y
-                             $dateObj = \DateTime::createFromFormat('d-m-Y', $value);
-                             if ($dateObj === false) {
-                                // Coba format d/m/Y
+                            $dateObj = \DateTime::createFromFormat('d-m-Y', $value);
+                            if ($dateObj === false) {
+                                // Coba format d/m-Y
                                 $dateObj = \DateTime::createFromFormat('d/m/Y', $value);
-                             }
-                             if ($dateObj === false) {
+                            }
+                            if ($dateObj === false) {
                                 // Jika semua gagal, lempar error
                                 throw new \Exception("Format tanggal salah di baris {$line}. Harap gunakan format YYYY-MM-DD, DD-MM-YYYY, atau DD/MM/YYYY. Ditemukan: '{$value}'");
-                             }
-                             $rowData['tanggal'] = $dateObj->format('Y-m-d'); // Ubah ke format DB
+                            }
+                            $rowData['tanggal'] = $dateObj->format('Y-m-d'); // Ubah ke format DB
                         } else {
                             $rowData['tanggal'] = $value; // Sudah Y-m-d
                         }
-
-                    } elseif (in_array($colName, $this->sparepartFields)) {
+                    
+                    // ==========================================================
+                    // [PERBAIKAN BUG] Kurung kurawal '}' ditambahkan di sini
+                    // Ini memisahkan 'if (tanggal)' dari 'elseif (gejala/sparepart)'
+                    // ==========================================================
+                    } elseif (in_array($colName, $this->allFields)) {
                         // Ambil nilai 0 atau 1
                         $rowData[$colName] = (int) $value;
                     }
-                }
+                } // Selesai loop foreach header
                 
                 if (!empty($rowData['tanggal'])) {
                     $dataToInsert[] = $rowData;
                     $rowCount++;
                 }
                 $line++;
-            }
+            } // Selesai loop while baris
             fclose($fileHandle);
 
-            // 4. Simpan ke Database (Hapus dulu data lama)
+            // 4. [PERBAIKAN SESUAI PERMINTAAN ANDA]
+            // Baris $this->datasetModel->emptyTable(); DIBUANG/DI-KOMENTARI.
+            // Ini akan membuat data BARU ditambahkan (append) ke data LAMA.
             if (!empty($dataToInsert)) {
-                $this->datasetModel->emptyTable(); // TRUNCATE
-                $this->datasetModel->insertBatch($dataToInsert); // Insert data baru
+                // $this->datasetModel->emptyTable(); // TRUNCATE (JANGAN JALANKAN INI)
+                $this->datasetModel->insertBatch($dataToInsert); // Langsung insert data baru
             }
 
-            return redirect()->to('/dataset')->with('success', "Upload CSV selesai! {$rowCount} baris data berhasil diimpor.");
+            // [PERBAIKAN] Ubah pesan sukses agar lebih jelas
+            return redirect()->to('/dataset')->with('success', "Upload CSV selesai! {$rowCount} baris data baru berhasil DITAMBAHKAN.");
 
         } catch (\Exception $e) {
             log_message('error', 'Error upload csv: ' . $e->getMessage());

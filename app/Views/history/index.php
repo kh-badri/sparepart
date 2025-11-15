@@ -42,8 +42,8 @@
                     <thead class="bg-gray-100 text-[#00809D] text-xs uppercase">
                         <tr>
                             <th class="px-4 py-3 text-left">Waktu Simpan</th>
-                            <th class="px-4 py-3 text-left">Sparepart Dicari</th>
-                            <th class="px-4 py-3 text-left">Rekomendasi</th>
+                            <th class="px-4 py-3 text-left">Jenis Kerusakan</th>    
+                            <th class="px-4 py-3 text-left">Sparepart Diganti</th>
                             <th class="px-4 py-3 text-left">Confidence</th>
                             <th class="px-4 py-3 text-left">Lift</th>
                             <th class="px-4 py-3 text-left">Aksi</th> <!-- [BARU] Kolom Aksi -->

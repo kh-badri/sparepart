@@ -18,73 +18,98 @@ def run_apriori(min_support, min_confidence, min_lift):
         # 1. Koneksi ke Database
         db = mysql.connector.connect(**DB_CONFIG)
         
-        # 2. [PERBAIKAN 1] Baca SEMUA data dari tabel, biarkan Pandas yang memfilter
-        # Ini jauh lebih 'future-proof' daripada hardcode nama kolom
+        # 2. Baca SEMUA data dari tabel
         query = "SELECT * FROM dataset_sparepart"
         df = pd.read_sql(query, db)
 
         if df.empty:
             return {"status": "error", "message": "Dataset kosong, tidak ada data untuk dianalisis."}
 
-        # [PERBAIKAN 2] Buang kolom non-data secara dinamis
-        # 'errors='ignore'' berarti skrip tidak akan error jika kolom (misal 'id') tidak ada
+        # 3. Buang kolom non-data secara dinamis
         columns_to_drop = ['id', 'tanggal', 'created_at', 'updated_at']
         df = df.drop(columns=columns_to_drop, errors='ignore')
 
-        # [PERBAIKAN 3] Konversi semua kolom sparepart (0/1) ke boolean (False/True)
-        # Ini adalah format input terbaik dan paling efisien untuk apriori
+        # 4. Konversi semua kolom (0/1) ke boolean (False/True)
         df = df.astype(bool)
 
-        # 3. Jalankan Algoritma Apriori (Logika Anda sudah benar)
+        # 5. [TERAPKAN RUMUS 1: SUPPORT]
         frequent_itemsets = apriori(df, min_support=min_support, use_colnames=True)
 
         if frequent_itemsets.empty:
-            return {"status": "info", "message": f"Tidak ada itemset yang memenuhi support minimum ({min_support}). Coba turunkan nilainya."}
+            return {"status": "info", "message": f"Tidak ada itemset yang memenuhi Support minimum ({min_support}). Coba turunkan nilainya."}
 
-        # 4. Buat Aturan Asosiasi (Logika Anda sudah benar)
+        # 6. [TERAPKAN RUMUS 2 & 3: CONFIDENCE & LIFT]
         rules = association_rules(frequent_itemsets, metric="confidence", min_threshold=min_confidence)
-
-        # Filter berdasarkan Lift (Logika Anda sudah benar)
         rules = rules[rules['lift'] >= min_lift]
 
         if rules.empty:
-            return {"status": "info", "message": f"Tidak ada aturan yang memenuhi confidence ({min_confidence}) DAN lift ({min_lift}). Coba turunkan nilainya."}
+            return {"status": "info", "message": f"Tidak ada aturan yang memenuhi Confidence ({min_confidence}) DAN Lift ({min_lift}). Coba turunkan nilainya."}
 
-        # 5. Filter dan bersihkan hasil (Logika Anda sudah benar)
+        # 7. [TERAPKAN KETENTUAN 1: Filter 1-ke-Banyak]
         rules['antecedent_len'] = rules['antecedents'].apply(lambda x: len(x))
-        rules['consequent_len'] = rules['consequents'].apply(lambda x: len(x))
+        rules_filtered = rules[
+            (rules['antecedent_len'] == 1)
+        ].copy() 
+
+        if rules_filtered.empty:
+             return {"status": "info", "message": "Analisis berhasil, namun tidak menemukan aturan 1-ke-Banyak yang kuat."}
+
+        # Bersihkan frozenset 
+        rules_filtered['antecedents'] = rules_filtered['antecedents'].apply(lambda x: list(x)[0]) # Menjadi string 'gejala_A'
+        rules_filtered['consequents'] = rules_filtered['consequents'].apply(lambda x: list(x)) # Menjadi LIST ['part_A', 'part_B']
         
-        rules_simple = rules[
-            (rules['antecedent_len'] == 1) & (rules['consequent_len'] == 1)
-        ].copy() # .copy() untuk menghindari warning
+        # 8. [TERAPKAN KETENTUAN 2: Filter Gejala -> Sparepart]
+        gejala_fields = [
+            'mesin_susah_menyala', 'pengapian_bermasalah', 'rem_blong_tidak_berfungsi',
+            'rem_berdecit', 'rem_tidak_pakem', 'kopling_selip', 'transmisi_berisik',
+            'roda_goyang', 'starter_mati', 'lampu_mati', 'servis_rutin'
+        ]
+        sparepart_fields = [
+            'busi', 'koil', 'cdi', 'soket_pengapian',
+            'kampas_rem', 'minyak_rem', 'piringan_cakram', 'kabel_rem',
+            'kampas_kopling', 'gear_set', 'bearing',
+            'aki', 'bohlam', 'oli', 'filter_udara', 'filter_oli'
+        ]
 
-        if rules_simple.empty:
-             return {"status": "info", "message": "Analisis berhasil, namun tidak menemukan aturan 1-ke-1 yang kuat."}
-
-        # [PERBAIKAN FINAL ANDA SUDAH BENAR]
-        # Ini membersihkan frozenset menjadi string ('aki')
-        rules_simple['antecedents'] = rules_simple['antecedents'].apply(lambda x: list(x)[0])
-        rules_simple['consequents'] = rules_simple['consequents'].apply(lambda x: list(x)[0])
+        # Terapkan filter IF [Gejala]
+        is_gejala = rules_filtered['antecedents'].isin(gejala_fields)
         
-        # Pilih kolom yang mau disimpan
-        rules_to_db = rules_simple[['antecedents', 'consequents', 'support', 'confidence', 'lift']]
+        # Terapkan filter THEN [Sparepart(s)]
+        def all_are_spareparts(consequent_list):
+            return all(item in sparepart_fields for item in consequent_list)
+        
+        is_sparepart = rules_filtered['consequents'].apply(all_are_spareparts)
+        
+        rules_final = rules_filtered[is_gejala & is_sparepart]
 
-        # 6. Simpan hasil ke tabel 'aturan_apriori' (Logika Anda sudah benar)
+        if rules_final.empty:
+            return {"status": "info", "message": "Menemukan aturan, tapi tidak ada yang sesuai format [Gejala] -> [Sparepart(s)]."}
+
+        # 9. [PERBAIKAN] Urutkan Aturan (TANPA HAPUS DUPLIKAT)
+        # Filter "drop_duplicates" telah dihapus
+        
+        # Urutkan berdasarkan Confidence (tertinggi ke terendah)
+        rules_sorted = rules_final.sort_values(by='confidence', ascending=False)
+        
+        # 10. Persiapan Database
+        # Ubah list ['part_A', 'part_B'] menjadi string "part_A, part_B"
+        # KITA GUNAKAN 'rules_sorted' (semua aturan), BUKAN 'rules_deduplicated'
+        rules_sorted['consequents'] = rules_sorted['consequents'].apply(lambda x: ', '.join(x))
+        rules_to_db = rules_sorted[['antecedents', 'consequents', 'support', 'confidence', 'lift']]
+
+        # 11. Simpan hasil ke tabel 'aturan_apriori'
         cursor = db.cursor()
-        
-        # Kosongkan tabel hasil sebelumnya
         cursor.execute("TRUNCATE TABLE aturan_apriori")
 
-        # Masukkan hasil baru
         sql_insert = "INSERT INTO aturan_apriori (antecedents, consequents, support, confidence, lift) VALUES (%s, %s, %s, %s, %s)"
-        
         data_tuples = [tuple(row) for row in rules_to_db.itertuples(index=False)]
         
         cursor.executemany(sql_insert, data_tuples)
         db.commit()
         cursor.close()
 
-        return {"status": "success", "message": f"Analisis berhasil! Ditemukan {len(data_tuples)} aturan baru."}
+        # [PERBAIKAN] Ubah pesan sukses
+        return {"status": "success", "message": f"Analisis berhasil! Ditemukan {len(data_tuples)} SEMUA aturan (termasuk duplikat gejala)."}
 
     except mysql.connector.Error as err:
         return {"status": "error", "message": f"Database Error: {err}"}

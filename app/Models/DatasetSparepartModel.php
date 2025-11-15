@@ -13,10 +13,25 @@ class DatasetSparepartModel extends Model
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
 
-    // Ini adalah 17 kolom yang Boleh diisi (1 Tanggal + 16 Sparepart)
-    // Pastikan nama ini SAMA PERSIS dengan kolom di tabel database Anda
+    // [REVISI] Ini adalah 28 kolom yang Boleh diisi
+    // (1 Tanggal + 11 Gejala + 16 Sparepart)
     protected $allowedFields    = [
         'tanggal',
+        
+        // 11 Kolom Gejala
+        'mesin_susah_menyala',
+        'pengapian_bermasalah',
+        'rem_blong_tidak_berfungsi',
+        'rem_berdecit',
+        'rem_tidak_pakem',
+        'kopling_selip',
+        'transmisi_berisik',
+        'roda_goyang',
+        'starter_mati',
+        'lampu_mati',
+        'servis_rutin',
+
+        // 16 Kolom Sparepart
         'busi', 'koil', 'cdi', 'soket_pengapian',
         'kampas_rem', 'minyak_rem', 'piringan_cakram', 'kabel_rem',
         'kampas_kopling', 'gear_set', 'bearing',
@@ -25,7 +40,7 @@ class DatasetSparepartModel extends Model
     ];
 
     // Dates
-    protected $useTimestamps = false; // Kita tidak pakai created_at/updated_at untuk data ini
+    protected $useTimestamps = false; // Kita tidak pakai created_at/updated_at
 
     /**
      * Fungsi helper untuk TRUNCATE (mengosongkan) tabel
@@ -36,25 +51,46 @@ class DatasetSparepartModel extends Model
         // TRUNCATE TABLE akan me-reset auto_increment ID
         return $this->db->table($this->table)->truncate();
     }
+    
     /**
-     * Mengambil daftar nama spare part dari $allowedFields
+     * [REVISI] Mengambil daftar 16 nama spare part saja.
      * untuk digunakan di dropdown form rekomendasi.
      */
     public function getSparepartNames()
     {
-        // Ambil semua field yang diizinkan
-        $fields = $this->allowedFields;
-
-        // Hapus 'tanggal' dari daftar, karena itu bukan item
-        if (($key = array_search('tanggal', $fields)) !== false) {
-            unset($fields[$key]);
-        }
+        // Definisikan 16 nama kolom sparepart secara eksplisit
+        $sparepartFields = [
+            'busi', 'koil', 'cdi', 'soket_pengapian',
+            'kampas_rem', 'minyak_rem', 'piringan_cakram', 'kabel_rem',
+            'kampas_kopling', 'gear_set', 'bearing',
+            'aki', 'bohlam',
+            'oli', 'filter_udara', 'filter_oli'
+        ];
 
         // Urutkan berdasarkan abjad agar rapi di dropdown
-        sort($fields);
+        sort($sparepartFields);
 
         // Kembalikan array nama-nama spare part
-        // (Contoh: ['aki', 'bearing', 'bohlam', 'busi', ...])
-        return $fields;
+        return $sparepartFields;
+    }
+
+    /**
+     * [BARU] Mengambil daftar 11 nama gejala saja.
+     * Ini akan SANGAT BERGUNA untuk form Analisis/Rekomendasi Anda nanti.
+     */
+    public function getGejalaNames()
+    {
+        // Definisikan 11 nama kolom gejala secara eksplisit
+        $gejalaFields = [
+            'mesin_susah_menyala', 'pengapian_bermasalah', 'rem_blong_tidak_berfungsi',
+            'rem_berdecit', 'rem_tidak_pakem', 'kopling_selip', 'transmisi_berisik',
+            'roda_goyang', 'starter_mati', 'lampu_mati', 'servis_rutin'
+        ];
+
+        // Urutkan berdasarkan abjad
+        sort($gejalaFields);
+
+        // Kembalikan array nama-nama gejala
+        return $gejalaFields;
     }
 }
