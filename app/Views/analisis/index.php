@@ -2,21 +2,11 @@
 
 <?= $this->section('content'); ?>
 
-<!-- 
-    Palet Warna:
-    Latar: bg-[#FCECDD] (Krem)
-    Primer: #00809D (Biru Teal)
-    Aksen: #FF7601 (Oranye Terang)
-    Aksen Muted: #F3A26D (Oranye Muda)
--->
-
 <div class="min-h-screen bg-[#FCECDD] py-8 px-4">
     <div class="container mx-auto max-w-7xl relative z-10">
 
-        <!-- Header -->
         <div class="bg-white rounded-2xl p-6 mb-6 shadow-lg border border-gray-200">
             <div class="flex items-center gap-5">
-                <!-- Ikon Header (Primer) -->
                 <div class="flex-shrink-0 p-4 bg-[#FF7601] rounded-xl shadow-md">
                     <svg class="w-10 h-10 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
@@ -29,7 +19,6 @@
             </div>
         </div>
 
-        <!-- Notifikasi (Alerts) -->
         <?php if (session()->getFlashdata('success')) : ?>
             <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-lg mb-6 shadow-md" role="alert">
                 <div class="flex">
@@ -55,43 +44,40 @@
             </div>
         <?php endif; ?>
 
-        <!-- Grid: Form Input & Tabel Hasil -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-            <!-- Kolom Form Input (Sebelah Kiri) -->
             <div class="lg:col-span-1">
                 <form action="<?= base_url('analisis/proses') ?>" method="POST" id="form-analisis">
                     <?= csrf_field() ?>
                     <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-lg sticky top-8">
                         <div class="flex items-center gap-3 mb-5 pb-4 border-b border-gray-200">
                             <svg class="w-6 h-6 text-[#00809D]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" /></svg>
-                            <h2 class="text-lg font-bold text-[#00809D]">Parameter Analisis</h2>
+                            <h2 class="text-lg font-bold text-[#00809D]">Jalankan Analisis</h2>
                         </div>
                         
                         <div class="space-y-4">
-                            <div>
-                                <label for="min_support" class="block mb-2 text-sm font-medium text-gray-900">Minimal Support</label>
-                                <input type="number" step="0.01" min="0.01" max="1" name="min_support" id="min_support" 
-                                       class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-[#00809D] focus:border-[#00809D] block w-full p-2.5" 
-                                       placeholder="Contoh: 0.1 (10%)" value="<?= old('min_support', '0.05') ?>" required>
-                                <p class="text-xs text-gray-500 mt-1">Seberapa sering item muncul (0.01 - 1).</p>
-                            </div>
                             
-                            <div>
-                                <label for="min_confidence" class="block mb-2 text-sm font-medium text-gray-900">Minimal Confidence</label>
-                                <input type="number" step="0.1" min="0.1" max="1" name="min_confidence" id="min_confidence" 
-                                       class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-[#00809D] focus:border-[#00809D] block w-full p-2.5" 
-                                       placeholder="Contoh: 0.5 (50%)" value="<?= old('min_confidence', '0.5') ?>" required>
-                                <p class="text-xs text-gray-500 mt-1">Seberapa akurat aturan (0.1 - 1).</p>
-                            </div>
+                            <h3 class="text-sm font-semibold text-gray-700 mb-3">Parameter yang digunakan (Ditetapkan):</h3>
                             
-                            <div>
-                                <label for="min_lift" class="block mb-2 text-sm font-medium text-gray-900">Minimal Lift</label>
-                                <input type="number" step="0.1" min="0.1" name="min_lift" id="min_lift" 
-                                       class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-[#00809D] focus:border-[#00809D] block w-full p-2.5" 
-                                       placeholder="Contoh: 1.0" value="<?= old('min_lift', '1.0') ?>" required>
-                                <p class="text-xs text-gray-500 mt-1">Kekuatan hubungan (disarankan > 1).</p>
-                            </div>
+                            <input type="hidden" name="min_support" value="0.05">
+                            <p class="text-sm text-gray-600">
+                                Min. Support: <span class="font-bold text-[#00809D]">5% (0.05)</span><br>
+                                Digunakan untuk menemukan frequent itemset.
+                            </p>
+
+                            <input type="hidden" name="min_confidence" value="0.5">
+                            <p class="text-sm text-gray-600">
+                                Min. Confidence: <span class="font-bold text-[#FF7601]">50% (0.5)</span><br>
+                                Digunakan untuk menghasilkan aturan asosiasi yang valid.
+                            </p>
+                            
+                            <input type="hidden" name="min_lift" value="1.0">
+                            <p class="text-sm text-gray-600 mb-6">
+                                Min. Lift: <span class="font-bold text-[#b35b22]">1.0</span><br>
+                                Digunakan untuk menyaring aturan yang menarik (korelasi positif).
+                            </p>
+                            
+                            <hr class="border-gray-200">
 
                             <button type="submit" 
                                     class="w-full text-white bg-[#FF7601] hover:bg-[#F3A26D] focus:ring-4 focus:outline-none focus:ring-[#FCECDD] font-medium rounded-lg text-sm px-6 py-3 text-center transition-all shadow-md hover:shadow-lg"
@@ -110,7 +96,6 @@
                 </form>
             </div>
 
-            <!-- Kolom Tabel Hasil (Sebelah Kanan) -->
             <div class="lg:col-span-2">
                 <div class="bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden">
                     <div class="p-5 bg-white border-b border-gray-200 flex flex-wrap justify-between items-center gap-3">
@@ -119,32 +104,30 @@
                             Hasil Aturan Asosiasi
                         </h2>
                         <span class="px-4 py-1.5 bg-[#FCECDD] rounded-full text-sm text-[#b35b22] font-semibold">
-                            Total: <?= count($aturan) ?> Aturan Ditemukan
+                            Total: <?= count($aturan ?? []) ?> Aturan Ditemukan
                         </span>
                     </div>
 
-                    <!-- [BLOK BARU DITAMBAHKAN] Kotak Ringkasan Parameter -->
-                    <?php if (!empty($aturan)) : ?>
+                    <?php 
+                    // Pastikan $aturan ada dan bukan null sebelum dihitung
+                    $count_aturan = count($aturan ?? []);
+                    if ($count_aturan > 0) : 
+                    ?>
                         <div class="p-5 bg-gray-50 border-b border-gray-200">
                             <?php if (isset($last_params) && !empty($last_params)) : ?>
                                 <p class="text-sm text-gray-700">
-                                    Berdasarkan parameter: 
+                                    Berhasil Dijalankan dengan: 
                                     <span class="font-bold text-[#00809D]">Min. Support <?= number_format($last_params['support'] * 100, 1) ?>%</span>, 
                                     <span class="font-bold text-[#FF7601]">Min. Confidence <?= number_format($last_params['confidence'] * 100, 0) ?>%</span>, 
-                                    dan <span class="font-bold text-[#b35b22]">Min. Lift <?= number_format($last_params['lift'], 1) ?></span>, 
-                                    ditemukan <?= count($aturan) ?> aturan sebagai berikut:
+                                    dan <span class="font-bold text-[#b35b22]">Min. Lift <?= number_format($last_params['lift'], 1) ?></span>.
                                 </p>
                             <?php else : ?>
-                                <!-- Ini akan muncul jika Anda me-refresh halaman setelah analisis -->
                                 <p class="text-sm text-gray-700 italic">
-                                    Menampilkan hasil analisis yang tersimpan sebelumnya. Jalankan analisis baru di sebelah kiri untuk memperbarui.
+                                    Menampilkan hasil analisis yang tersimpan sebelumnya. Klik Jalankan Analisis di sebelah kiri untuk memperbarui dengan parameter default.
                                 </p>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
-                    <!-- [AKHIR BLOK BARU] -->
-
-
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead class="bg-gray-100 text-[#00809D] text-xs uppercase">
@@ -157,7 +140,7 @@
                                 </tr>
                             </thead>
                             <tbody class="text-gray-800">
-                                <?php if (empty($aturan)) : ?>
+                                <?php if ($count_aturan == 0) : ?>
                                     <tr>
                                         <td colspan="5" class="px-6 py-12 text-center text-gray-500">
                                             <div class="flex flex-col items-center">
@@ -192,11 +175,9 @@
                 </div>
             </div>
 
-        </div> <!-- end grid -->
-    </div>
+        </div> </div>
 </div>
 
-<!-- JS untuk menampilkan loading saat form disubmit -->
 <script>
     document.getElementById('form-analisis').addEventListener('submit', function() {
         // Tampilkan teks loading

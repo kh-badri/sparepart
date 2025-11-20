@@ -44,8 +44,7 @@
                             <th class="px-4 py-3 text-left">Waktu Simpan</th>
                             <th class="px-4 py-3 text-left">Jenis Kerusakan</th>    
                             <th class="px-4 py-3 text-left">Sparepart Diganti</th>
-                            <th class="px-4 py-3 text-left">Confidence</th>
-                            <th class="px-4 py-3 text-left">Lift</th>
+                         
                             <th class="px-4 py-3 text-left">Aksi</th> <!-- [BARU] Kolom Aksi -->
                         </tr>
                     </thead>
@@ -59,7 +58,7 @@
                         <?php else : ?>
                             <?php foreach ($history as $item) : ?>
                                 <tr class="border-b border-gray-200 hover:bg-[#FCECDD]/60">
-                                    <td class="px-4 py-3 text-gray-600 whitespace-nowrap"><?= date('d-m-Y H:i', strtotime($item['created_at'])) ?></td>
+                                    <td class="px-4 py-3 text-gray-600 whitespace-nowrap"><?= date('d-m-Y', strtotime($item['created_at'])) ?></td>
                                     <td class="px-4 py-3 font-medium">
                                         <span class="px-3 py-1 bg-gray-200 text-gray-800 rounded-full font-mono">
                                             <?= esc(ucwords(str_replace('_', ' ', $item['sparepart_dicari']))) ?>
@@ -70,8 +69,7 @@
                                             <?= esc(ucwords(str_replace('_', ' ', $item['rekomendasi_diberikan']))) ?>
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3 font-mono font-bold"><?= number_format($item['confidence'] * 100, 1) ?>%</td>
-                                    <td class="px-4 py-3 font-mono"><?= number_format($item['lift'], 2) ?>x</td>
+                                  
                                     
                                     <!-- [BARU] Tombol Hapus per Baris -->
                                     <td class="px-4 py-3">

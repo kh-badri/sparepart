@@ -109,7 +109,7 @@ def run_apriori(min_support, min_confidence, min_lift):
         cursor.close()
 
         # [PERBAIKAN] Ubah pesan sukses
-        return {"status": "success", "message": f"Analisis berhasil! Ditemukan {len(data_tuples)} SEMUA aturan (termasuk duplikat gejala)."}
+        return {"status": "success", "message": f"Analisis berhasil! Ditemukan {len(data_tuples)} SEMUA aturan."}
 
     except mysql.connector.Error as err:
         return {"status": "error", "message": f"Database Error: {err}"}

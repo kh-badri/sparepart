@@ -1,9 +1,7 @@
 <?php
 // Helper function PHP untuk membersihkan string kotor di view
-// Ini hanya untuk TAMPILAN, pembersihan data asli ada di controller
 function clean_string_view($str) {
-    // Hapus semua karakter yang tidak diinginkan
-    // [PERBAIKAN] Disederhanakan untuk menangani string 'oli, filter_udara'
+    // Hapus karakter single quote dan ganti underscore dengan spasi
     return str_replace(["'", "_"], ["", " "], $str);
 }
 ?>
@@ -18,7 +16,7 @@ function clean_string_view($str) {
             <div class="flex items-center gap-5">
                 <div class="flex-shrink-0 p-4 bg-[#00809D] rounded-xl shadow-md">
                     <svg class="w-10 h-10 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
                 <div>
@@ -80,18 +78,18 @@ function clean_string_view($str) {
             </form>
         </div>
         
-        <?php if ($gejala_terpilih) : // Tampilkan blok ini HANYA jika form sudah disubmit ?>
+        <?php if ($gejala_terpilih) : ?>
             <div class="bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden">
                 <div class="p-5 bg-white border-b border-gray-200">
                     <h2 class="text-xl font-bold text-[#00809D]">
-                        Hasil Rekomendasi untuk Kerusakan : 
+                        Hasil Rekomendasi Sparepart untuk Kerusakan : 
                         <span class="text-[#FF7601]"><?= esc(ucwords(str_replace('_', ' ', $gejala_terpilih))); ?></span>
                     </h2>
                 </div>
 
                 <?php if (empty($hasil_rekomendasi)) : ?>
                     <div class="p-12 text-center text-gray-500">
-                         <div class="flex flex-col items-center">
+                        <div class="flex flex-col items-center">
                             <svg class="w-16 h-16 text-gray-300 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" /></svg>
                             <h3 class="text-lg font-semibold text-gray-400">Tidak Ditemukan</h3>
                             <p class="text-sm">Tidak ada aturan rekomendasi yang kuat untuk gejala ini.</p>
@@ -99,33 +97,47 @@ function clean_string_view($str) {
                     </div>
                 <?php else : ?>
                     <div class="divide-y divide-gray-200">
-                        <?php foreach ($hasil_rekomendasi as $aturan) : ?>
-                            <?php
+                        
+                        <?php 
+                            // Inisialisasi counter untuk menentukan peringkat
+                            $rank = 0; 
+                            foreach ($hasil_rekomendasi as $aturan) : 
+                                $rank++;
                                 // Bersihkan string 'oli, filter_udara'
                                 $consequent_bersih = clean_string_view($aturan['consequents']);
-                            ?>
+
+                                // Tentukan keterangan berdasarkan peringkat
+                                $keterangan = '';
+                                $keterangan_class = '';
+                                if ($rank === 1) {
+                                    $keterangan = 'Wajib Diganti';
+                                    $keterangan_class = 'bg-red-500 text-white'; // Merah/Primer untuk Wajib
+                                } else {
+                                    $keterangan = 'Sebaiknya Diganti';
+                                    $keterangan_class = 'bg-[#F3A26D] text-[#b35b22]'; // Oranye Muted/Aksen untuk Sebaiknya
+                                }
+                        ?>
                             <div class="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:bg-[#FCECDD]/60 transition-colors">
                                 
                                 <div class="flex-1">
+                                    <div class="mb-3 flex items-center gap-3">
+                                        <span class="px-3 py-1 text-xs font-bold rounded-full <?= $keterangan_class ?>">
+                                            #<?= $rank ?> - <?= $keterangan ?>
+                                        </span>
+                                    </div>
+
                                     <div>
-                                        <p class="text-sm text-gray-500">Sparepart Diganti:</p>
+                                        <p class="text-sm text-gray-500 font-medium">Rekomendasi Sparepart:</p>
                                         <p class="text-2xl font-bold text-[#00809D]">
                                             <?= esc(ucwords($consequent_bersih)) ?>
                                         </p>
                                     </div>
                                     
                                     <div class="flex flex-wrap gap-x-6 gap-y-2 mt-2">
-                                        <div>
-                                            <span class="text-lg font-bold text-[#FF7601]">
-                                                <?= number_format($aturan['confidence'] * 100, 1) ?>%
-                                            </span>
-                                            <span class="text-sm text-gray-500">Peluang</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-lg font-bold text-[#b35b22]">
-                                                <?= number_format($aturan['lift'], 2) ?>x
-                                            </span>
-                                            <span class="text-sm text-gray-500">Kekuatan</span>
+                                        <div class="flex items-center gap-1">
+                                            <svg class="w-4 h-4 text-[#FF7601]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 000-1.5h-3.25V5z" clip-rule="evenodd" /></svg>
+                                            <span class="text-lg font-bold text-[#FF7601]"><?= number_format($aturan['confidence'] * 100, 1) ?>%</span>
+                                            <span class="text-sm text-gray-500">Peluang (Confidence)</span>
                                         </div>
                                     </div>
                                 </div>

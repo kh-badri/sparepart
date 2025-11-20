@@ -35,21 +35,28 @@ class Analisis extends BaseController
      */
     public function proses()
     {
-        // 1. Validasi Input Form
-        // [PERBAIKAN] Mengganti 'less_than_or_equal_to' menjadi 'less_than_equal_to'
-        $rules = [
-            'min_support'    => 'required|numeric|greater_than[0]|less_than_equal_to[1]',
-            'min_confidence' => 'required|numeric|greater_than[0]|less_than_equal_to[1]',
-            'min_lift'       => 'required|numeric|greater_than[0]',
-        ];
+        // --- PERBAIKAN UTAMA DI SINI ---
+        
+        // 1. Ambil Input atau Gunakan Nilai Default
+        // Karena input fields dihilangkan/disembunyikan, kita bisa memberi nilai default 
+        // yang sudah ditetapkan (0.05, 0.5, 1.0) sebagai fallback.
+        
+        // Nilai Default yang ditetapkan (sesuai hidden input di View)
+        $defaultSupport = 0.05;
+        $defaultConfidence = 0.5;
+        $defaultLift = 1.0;
 
-        if (!$this->validate($rules)) {
-            return redirect()->to('/analisis')->withInput()->with('error', 'Input tidak valid. Support, Confidence, dan Lift harus angka desimal positif (contoh: 0.1).');
+        // Ambil nilai dari POST (yang berasal dari hidden input), jika gagal, gunakan default
+        $minSupport = (float)($this->request->getPost('min_support') ?? $defaultSupport);
+        $minConfidence = (float)($this->request->getPost('min_confidence') ?? $defaultConfidence);
+        $minLift = (float)($this->request->getPost('min_lift') ?? $defaultLift);
+        
+        // Catatan: Karena input sudah diset secara hidden dengan nilai valid, 
+        // kita bisa MENGHILANGKAN VALIDASI FORM formal untuk menyederhanakan kode.
+        // Jika Anda ingin tetap menjaga validasi dasar:
+        if ($minSupport <= 0 || $minSupport > 1 || $minConfidence <= 0 || $minConfidence > 1 || $minLift <= 0) {
+             return redirect()->to('/analisis')->with('error', 'Terjadi kesalahan parameter. Silakan coba lagi.');
         }
-
-        $minSupport = $this->request->getPost('min_support');
-        $minConfidence = $this->request->getPost('min_confidence');
-        $minLift = $this->request->getPost('min_lift');
 
         // Simpan parameter ini untuk ditampilkan di view
         $lastParams = [
@@ -63,6 +70,7 @@ class Analisis extends BaseController
         $scriptPath = WRITEPATH . 'python/proses_apriori.py';
 
         // 3. Bangun Perintah Command Line
+        // Pastikan Anda menggunakan $minSupport, $minConfidence, $minLift yang sudah terisi
         $command = escapeshellcmd(
             $pythonPath . ' ' . $scriptPath . ' ' . 
             escapeshellarg($minSupport) . ' ' . 
@@ -76,16 +84,16 @@ class Analisis extends BaseController
         // 5. Tangani Hasil dari Python
         if ($returnCode !== 0) {
             // Jika skrip Python-nya sendiri error (bukan error logic)
-            return redirect()->to('/analisis')->withInput()->with('error', 'Gagal menjalankan skrip Python. Kode: ' . $returnCode . ' | Output: ' . implode(' ', $output));
+            // Hati-hati: output bisa sangat panjang jika ada error Python!
+            return redirect()->to('/analisis')->with('error', 'Gagal menjalankan skrip Python. Kode: ' . $returnCode . ' | Output: ' . implode(' ', array_slice($output, -5)));
         }
 
         // Output (baris terakhir) adalah JSON yang kita cetak di Python
         $resultJson = $output[count($output) - 1] ?? '{}';
         $result = json_decode($resultJson, true);
 
-        // [PERBAIKAN] Kesalahan ketik 'E_NOTICE' telah dihapus
         if (json_last_error() !== JSON_ERROR_NONE || !isset($result['status'])) {
-             return redirect()->to('/analisis')->withInput()->with('error', 'Gagal membaca respon dari Python. Respon: ' . $resultJson);
+            return redirect()->to('/analisis')->with('error', 'Gagal membaca respon dari Python. Respon: ' . $resultJson);
         }
 
         // 6. Set Flashdata berdasarkan respon JSON dari Python
@@ -94,9 +102,10 @@ class Analisis extends BaseController
             session()->setFlashdata('last_params', $lastParams); 
             return redirect()->to('/analisis')->with('success', $result['message']);
         } elseif ($result['status'] === 'info') {
-             return redirect()->to('/analisis')->with('info', $result['message']);
+            return redirect()->to('/analisis')->with('info', $result['message']);
         } else {
-            return redirect()->to('/analisis')->withInput()->with('error', $result['message']);
+            // Jika statusnya 'error' dari Python (bukan error eksekusi)
+            return redirect()->to('/analisis')->with('error', $result['message']);
         }
     }
 }
